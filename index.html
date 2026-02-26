@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Monitoring Jaringan LAN (KABEL-WIRELESS) - SMK BHAKTI INSANI</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            background: #f0f2f5
+        }
+        
+        body.dark-mode {
+            background: #1a1a2e;
+            color: #fff
+        }
+        
+        body.dark-mode .card {
+            background: #16213e;
+            color: #fff;
+            border: 1px solid #0f3460
+        }
+        
+        body.dark-mode .card-header {
+            background: #0f3460;
+            color: #fff
+        }
+        
+        body.dark-mode .table {
+            color: #fff
+        }
+        
+        body.dark-mode .table-light {
+            background: #0f3460;
+            color: #fff
+        }
+        
+        body.dark-mode .form-control,
+        body.dark-mode .form-select {
+            background: #16213e;
+            color: #fff;
+            border: 1px solid #0f3460
+        }
+        
+        .stat-card {
+            border-radius: 15px
+        }
+        
+        .status-ok {
+            color: #198754;
+            font-weight: bold
+        }
+        
+        .status-gagal {
+            color: #dc3545;
+            font-weight: bold
+        }
+        
+        .img-preview {
+            width: 80px;
+            height: 80px;
+            object-fit: cover;
+            border-radius: 5px
+        }
+        
+        .table-img {
+            width: 50px;
+            height: 50px;
+            object-fit: cover
+        }
+    </style>
+</head>
+
+<body>
+    <div id="app" class="container py-4">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <div>
+                <h2><i class="fas fa-network-wired"></i> Monitoring Jaringan LAN (KABEL-WIRELESS)</h2>
+                <p class="text-muted">SMK BHAKTI INSANI - Ulangan ASTS & ASAJ Tahun 2026</p>
+            </div>
+            <button @click="toggleTheme" class="btn btn-outline-dark"><i :class="isDarkMode?'fas fa-sun':'fas fa-moon'"></i></button>
+        </div>
+        <div class="row mb-4">
+            <div class="col-md-3">
+                <div class="card stat-card bg-primary text-white shadow">
+                    <div class="card-body text-center">
+                        <h1>{{totalData}}</h1>
+                        <p>Total Dicek</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card stat-card bg-success text-white shadow">
+                    <div class="card-body text-center">
+                        <h1>{{totalOK}}</h1>
+                        <p>Jaringan OK</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card stat-card bg-danger text-white shadow">
+                    <div class="card-body text-center">
+                        <h1>{{totalGagal}}</h1>
+                        <p>Jaringan Gagal</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card stat-card bg-info text-white shadow">
+                    <div class="card-body text-center">
+                        <h1>{{persentase}}%</h1>
+                        <p>Kesiapan</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="row">
+            <div class="col-md-4">
+                <div class="card mb-4">
+                    <div class="card-header">{{isEdit?'Edit Data':'Input Pengecekkan'}}</div>
+                    <div class="card-body">
+                        <form @submit.prevent="saveData">
+                            <div class="mb-2"><label>Staff Divisi IT</label><input v-model="form.petugas" class="form-control" required></div>
+                            <div class="mb-2"><label>Tanggal</label><input type="date" v-model="form.tanggal" class="form-control" required></div>
+                            <div class="mb-2"><label>Ruangan</label><select v-model="form.ruangan" class="form-select" required><option value="">Pilih...</option><optgroup label="Lab"><option v-for="l in labs" :value="l">{{l}}</option></optgroup><optgroup label="Kelas"><option v-for="k in kelass" :value="k">{{k}}</option></optgroup></select></div>
+                            <div class="mb-2"><label>Jenis</label><select v-model="form.jenis" class="form-select"><option value="WIFI">WIFI/ACCESS POINT</option><option value="LAN">LAN (Kabel)</option></select></div>
+                            <div class="mb-2"><label>Status</label><select v-model="form.status" class="form-select"><option value="OK">OK</option><option value="GAGAL">GAGAL</option></select></div>
+                            <div class="mb-2"><label>Catatan</label><textarea v-model="form.catatan" class="form-control"></textarea></div>
+                            <div class="mb-2"><label>Foto</label><input type="file" @change="uploadFoto" accept="image/*" class="form-control"><img v-if="form.foto" :src="form.foto" class="img-preview mt-1"></div>
+                            <div class="d-grid gap-2"><button type="submit" class="btn btn-primary">{{isEdit?'Update':'Simpan'}}</button><button v-if="isEdit" @click="batal" class="btn btn-secondary">Batal</button></div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-8">
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between flex-wrap gap-2">
+                        <span>Data Pengecekkan</span>
+                        <div class="d-flex gap-2">
+                            <input type="date" v-model="tglAwal" class="form-control form-control-sm" style="width:110px">
+                            <input type="date" v-model="tglAkhir" class="form-control form-control-sm" style="width:110px">
+                            <input v-model="cari" placeholder="Cari..." class="form-control form-control-sm" style="width:100px">
+                            <select v-model="statusFilter" class="form-select form-select-sm" style="width:90px"><option value="Semua">Semua</option><option value="OK">OK</option><option value="GAGAL">Gagal</option></select>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div class="mb-2">
+                            <button @click="cetakPDF" class="btn btn-danger btn-sm"><i class="fas fa-file-pdf"></i> PDF</button>
+                            <button @click="cetakExcel" class="btn btn-success btn-sm"><i class="fas fa-file-excel"></i> Excel</button>
+                            <button @click="cetakLabel" class="btn btn-warning btn-sm"><i class="fas fa-tag"></i> Label</button>
+                            <button @click="resetData" v-if="data.length>0" class="btn btn-dark btn-sm"><i class="fas fa-trash"></i> Reset</button>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="table table-bordered table-sm">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>No</th>
+                                        <th>Staff Divisi IT</th>
+                                        <th>Tgl</th>
+                                        <th>Ruangan</th>
+                                        <th>Jenis</th>
+                                        <th>Status</th>
+                                        <th>Foto</th>
+                                        <th>Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr v-for="(d,i) in dataFiltered" :key="i">
+                                        <td>{{i+1}}</td>
+                                        <td>{{d.petugas}}</td>
+                                        <td>{{d.tanggal}}</td>
+                                        <td>{{d.ruangan}}</td>
+                                        <td>{{d.jenis}}</td>
+                                        <td><span :class="d.status==='OK'?'status-ok':'status-gagal'">{{d.status}}</span></td>
+                                        <td class="text-center"><img v-if="d.foto" :src="d.foto" class="table-img" data-bs-toggle="modal" :data-bs-target="'#m'+i"></td>
+                                        <td><button @click="edit(i)" class="btn btn-sm btn-warning"><i class="fas fa-edit"></i></button> <button @click="hapus(i)" class="btn btn-sm btn-danger"><i class="fas fa-trash"></i></button></td>
+                                    </tr>
+                                    <tr v-if="dataFiltered.length===0">
+                                        <td colspan="8" class="text-center">Data kosong</td>
+                                    </tr>
+                                    </tbody</div>
+                                    </>
+                            </table>
+                            div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div v-for="(d,i) in dataFiltered" :key="'m'+i" class="modal fade" :id="'m'+i" tabindex="-1">
+                <div class="modal-dialog">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h5>{{d.ruangan}}</h5><button class="btn-close" data-bs-dismiss="modal"></button></div>
+                        <div class="modal-body"><img :src="d.foto" style="width:100%"></div>
+                    </div>
+                </div>
+            </div>
+            <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+            <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+            <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+            <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.29/jspdf.plugin.autotable.min.js"></script>
+            <script src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
+            <script>
+                const {
+                    createApp: ca
+                } = Vue;
+                ca({
+                    data() {
+                        return {
+                            isEdit: false,
+                            idxEdit: null,
+                            isDarkMode: false,
+                            cari: '',
+                            statusFilter: 'Semua',
+                            tglAwal: '',
+                            tglAkhir: '',
+                            labs: ['R1.01 LAB.XII-DKV', 'R2.06 LAB. PPLG XII-PPLG', 'R1.08 LAB. TKJ XII-TJKT 1', 'R1.18 LAB. PM XII-PM 2', 'R1.09 LAB. MP ', 'R2.13 LAB. INFORMATIKA', 'R1.19 KAPEL', 'R1.17 KANTIN', 'R1.16 PERPUSTAKAAN', 'R1.15 DIVISI IT', 'R1.14 UKS', 'GOR / KELAS OLAHRAGA', 'R1.13 MUSHOLA', 'R1.12 RUANG PENGAWAS', 'R1.11 TATA USAHA(TU)', 'R1.10 KOMDIS', 'R1.02 RUANG TIM KERJA', 'R1.03 RUANG GURU ', 'R1.04 DIV. MULTIMEDIA', 'R1.05 BENDAHARA', 'R1.06 KEPALA SEKOLAH ', 'R1.07 BK & PEMBINA AKHLAK'],
+                            kelass: ['R2-03', 'R2.15 XII-MPLB 2', 'R2.01 X-DKV 1', 'R2.02 X-TJKT', 'R2.03 X-PM', 'R2.04 X-PPLG', 'R2.14 XII-MPLB 1', 'R2.12 OSIS /PRAMUKA', 'R2.11 XI-PM 2', 'R2.10 XI-PM 1', 'R2.09 X-DKV 2', 'R2.07 XI-TJKT 2', '(Lantai 2)', 'R3.01 XI-DKV', 'R3.02 XII-PM 1', 'R3.03 XI-TJKT 1', 'R3.04 XI-MPLB 1', 'R3.05 XI-MPLB 2', 'R3.07 XI-PPLG', 'R3.06 XII-TJKT 2 (Lantai 3)'],
+                            form: {
+                                petugas: '',
+                                tanggal: new Date().toISOString().substr(0, 10),
+                                ruangan: '',
+                                jenis: 'WIFI',
+                                status: 'OK',
+                                catatan: '',
+                                foto: null
+                            },
+                            data: []
+                        }
+                    },
+                    computed: {
+                        dataFiltered() {
+                            return this.data.filter(d => {
+                                let ok = d.ruangan.toLowerCase().includes(this.cari.toLowerCase()) || d.petugas.toLowerCase().includes(this.cari.toLowerCase());
+                                ok = ok && (this.statusFilter === 'Semua' || d.status === this.statusFilter);
+                                ok = ok && (!this.tglAwal || d.tanggal >= this.tglAwal) && (!this.tglAkhir || d.tanggal <= this.tglAkhir);
+                                return ok
+                            })
+                        },
+                        totalData() {
+                            return this.data.length
+                        },
+                        totalOK() {
+                            return this.data.filter(d => d.status === 'OK').length
+                        },
+                        totalGagal() {
+                            return this.data.filter(d => d.status === 'GAGAL').length
+                        },
+                        persentase() {
+                            return this.totalData ? Math.round(this.totalOK / this.totalData * 100) : 0
+                        }
+                    },
+                    mounted() {
+                        const s = localStorage.getItem('jaringan');
+                        if (s) this.data = JSON.parse(s)
+                    },
+                    methods: {
+                        simpan() {
+                            localStorage.setItem('jaringan', JSON.stringify(this.data))
+                        },
+                        toggleTheme() {
+                            this.isDarkMode = !this.isDarkMode;
+                            document.body.classList.toggle('dark-mode')
+                        },
+                        uploadFoto(e) {
+                            const f = e.target.files[0];
+                            if (f) {
+                                const r = new FileReader();
+                                r.onload = e => this.form.foto = e.target.result;
+                                r.readAsDataURL(f)
+                            }
+                        },
+                        saveData() {
+                            if (this.isEdit) {
+                                this.data[this.idxEdit] = {...this.form
+                                };
+                                alert('Diupdate!')
+                            } else {
+                                this.data.push({...this.form
+                                });
+                                alert('Disimpan!');
+                            }
+                            this.simpan();
+                            this.batal()
+                        },
+                        edit(i) {
+                            const idx = this.data.indexOf(this.dataFiltered[i]);
+                            this.isEdit = true;
+                            this.idxEdit = idx;
+                            this.form = {...this.data[idx]
+                            }
+                        },
+                        hapus(i) {
+                            if (confirm('Hapus?')) {
+                                const idx = this.data.indexOf(this.dataFiltered[i]);
+                                this.data.splice(idx, 1);
+                                this.simpan()
+                            }
+                        },
+                        batal() {
+                            this.isEdit = false;
+                            this.idxEdit = null;
+                            this.form = {
+                                petugas: '',
+                                tanggal: new Date().toISOString().substr(0, 10),
+                                ruangan: '',
+                                jenis: 'WIFI',
+                                status: 'OK',
+                                catatan: '',
+                                foto: null
+                            }
+                        },
+                        resetData() {
+                            if (confirm('Hapus SEMUA data?')) {
+                                this.data = [];
+                                this.simpan()
+                            }
+                        },
+                        cetakPDF() {
+                            const {
+                                jsPDF
+                            } = window.jspdf;
+                            const d = new jsPDF();
+                            const pw = d.internal.pageSize.getWidth();
+                            d.setFontSize(16);
+                            d.setFont("helvetica", "bold");
+                            d.text("Laporan hasil pengecekan jaringan", pw / 2, 20, {
+                                align: "center"
+                            });
+                            d.setFontSize(14);
+                            d.text("kegiatan ulangan ASAJ SMK BHAKTI INSANI", pw / 2, 28, {
+                                align: "center"
+                            });
+                            d.setLineWidth(0.5);
+                            d.line(15, 32, pw - 15, 32);
+                            d.setFontSize(10);
+                            d.setFont("helvetica", "normal");
+                            d.text("Dicetak: " + new Date().toLocaleDateString('id-ID'), 15, 40);
+                            d.text("Total: " + this.totalData + " | OK: " + this.totalOK + " | Gagal: " + this.totalGagal + " | Kesiapan: " + this.persentase + "%", pw / 2, 46, {
+                                align: "center"
+                            });
+                            const rows = this.dataFiltered.map((x, i) => [i + 1, x.petugas, x.tanggal, x.ruangan, x.jenis, x.status, x.catatan || '-']);
+                            d.autoTable({
+                                head: [
+                                    ['No', 'Petugas', 'Tanggal', 'Ruangan', 'Jenis', 'Status', 'Catatan']
+                                ],
+                                body: rows,
+                                startY: 52,
+                                theme: 'striped',
+                                headStyles: {
+                                    fillColor: [13, 110, 253]
+                                }
+                            });
+                            d.save('Laporan_Jaringan.pdf');
+                        },
+                        cetakExcel() {
+                            const rows = this.dataFiltered.map(d => [d.petugas, d.tanggal, d.ruangan, d.jenis, d.status, d.catatan]);
+                            const ws = XLSX.utils.aoa_to_sheet([
+                                ['Petugas', 'Tanggal', 'Ruangan', 'Jenis', 'Status', 'Catatan'], ...rows
+                            ]);
+                            const wb = XLSX.utils.book_new();
+                            XLSX.utils.book_append_sheet(wb, ws, 'Data');
+                            XLSX.writeFile(wb, 'Data_Jaringan.xlsx');
+                        },
+                        cetakLabel() {
+                            const {
+                                jsPDF
+                            } = window.jspdf;
+                            const d = new jsPDF();
+                            let x = 10,
+                                y = 10;
+                            this.dataFiltered.forEach((o, i) => {
+                                if (i > 0 && i % 6 === 0) {
+                                    d.addPage();
+                                    x = 10;
+                                    y = 10
+                                }
+                                d.setFontSize(12);
+                                d.setFont("helvetica", "bold");
+                                d.text("CHECK JARINGAN", x + 20, y);
+                                d.setFontSize(10);
+                                d.setFont("helvetica", "normal");
+                                d.text("Ruangan: " + o.ruangan, x + 20, y + 6);
+                                d.text("Jenis: " + o.jenis, x + 20, y + 11);
+                                d.text("Status: " + o.status, x + 20, y + 16);
+                                d.text("Tgl: " + o.tanggal, x + 20, y + 21);
+                                d.rect(x, y, 50, 30);
+                                if (o.foto) {
+                                    try {
+                                        d.addImage(o.foto, 'JPEG', x + 2, y + 2, 20, 20)
+                                    } catch (e) {}
+                                }
+                                x += 55;
+                                if ((i + 1) % 3 === 0) {
+                                    x = 10;
+                                    y += 35
+                                }
+                            });
+                            d.save('Label_Ruangan.pdf');
+                        }
+                    }
+                }).mount('#app');
+            </script>
+</body>
+
+</html>
